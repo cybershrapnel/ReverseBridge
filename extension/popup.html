@@ -1,0 +1,394 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ReverseBridge</title>
+<style>
+  :root {
+    --bg:      #0B0E14;
+    --bg-2:    #0E131C;
+    --surface: #151B28;
+    --surface-2:#1B2333;
+    --border:  rgba(255,255,255,.07);
+    --border-2:rgba(255,255,255,.13);
+    --text:    #E9ECF3;
+    --text-2:  #9AA4B8;
+    --text-3:  #5D6779;
+    --accent:  #6D8DFF;
+    --accent-2:#22D3EE;
+    --green:   #34D399;
+    --amber:   #FBBF24;
+    --red:     #F87171;
+    --mono: ui-monospace,'Cascadia Code','SF Mono',Menlo,Consolas,monospace;
+    --grad: linear-gradient(135deg,#6D8DFF 0%,#22D3EE 100%);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { color-scheme: dark; }
+  body {
+    width:384px;
+    font:13px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    background:linear-gradient(180deg,var(--bg) 0%,var(--bg-2) 100%);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.12); border-radius:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+
+  /* ---------- header ---------- */
+  header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 16px 12px;
+    border-bottom:1px solid var(--border);
+    background:
+      radial-gradient(120% 140% at 0% 0%, rgba(109,141,255,.14) 0%, transparent 55%),
+      radial-gradient(120% 140% at 100% 0%, rgba(34,211,238,.10) 0%, transparent 50%);
+    position:relative;
+  }
+  header::after {
+    content:''; position:absolute; left:0; right:0; bottom:-1px; height:1px;
+    background:linear-gradient(90deg,transparent,rgba(109,141,255,.5),rgba(34,211,238,.5),transparent);
+  }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .logo { width:30px; height:30px; flex:none; filter:drop-shadow(0 2px 6px rgba(109,141,255,.35)); }
+  .brand h1 { font-size:15px; font-weight:650; letter-spacing:.2px; line-height:1.15; }
+  .tagline { font-size:10.5px; color:var(--text-3); letter-spacing:.6px; text-transform:uppercase; margin-top:1px; }
+  .server-pill {
+    display:flex; align-items:center; gap:6px; flex:none;
+    font-size:11px; font-weight:550; color:var(--text-2);
+    padding:5px 10px; border-radius:999px;
+    background:var(--surface); border:1px solid var(--border);
+  }
+  .server-pill .dot { width:7px; height:7px; }
+  .server-pill.ok   { color:var(--green); border-color:rgba(52,211,153,.3); }
+  .server-pill.bad  { color:var(--red);   border-color:rgba(248,113,113,.3); }
+
+  /* ---------- server-down banner ---------- */
+  .server-down {
+    display:flex; gap:11px; align-items:flex-start;
+    margin:13px 16px 0; padding:13px 14px;
+    background:linear-gradient(180deg, rgba(248,113,113,.10), rgba(248,113,113,.04));
+    border:1px solid rgba(248,113,113,.35);
+    border-radius:11px;
+    animation:sdIn .25s ease-out;
+  }
+  .server-down[hidden] { display:none; }
+  @keyframes sdIn { from { opacity:0; transform:translateY(-4px);} to { opacity:1; transform:none;} }
+  .sd-icon { width:22px; height:22px; flex:none; color:var(--red); margin-top:1px; }
+  .sd-body { flex:1; min-width:0; }
+  .sd-title { font-size:13px; font-weight:650; color:var(--red); margin-bottom:3px; }
+  .sd-text { font-size:12px; color:var(--text-2); line-height:1.5; margin-bottom:8px; }
+  .sd-steps { margin:0 0 8px 16px; font-size:12px; color:var(--text-2); line-height:1.55; }
+  .sd-steps li { margin-bottom:3px; }
+  .sd-steps b { color:var(--text); font-weight:600; }
+  .sd-alt { font-size:11px; color:var(--text-3); }
+  .sd-alt code { font-family:var(--mono); font-size:10.5px; background:#0A0D13;
+    padding:1.5px 5px; border-radius:5px; color:#C9D4E8; }
+
+  /* ---------- status dot ---------- */
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--text-3); flex:none; position:relative; }
+  .dot.on  { background:var(--green); }
+  .dot.on::after {
+    content:''; position:absolute; inset:-3px; border-radius:50%;
+    border:1px solid var(--green); opacity:.5; animation:pulse 2s ease-out infinite;
+  }
+  .dot.busy { background:var(--amber); }
+  .dot.off { background:var(--text-3); }
+  @keyframes pulse { 0%{transform:scale(.6);opacity:.7;} 80%,100%{transform:scale(1.5);opacity:0;} }
+
+  /* ---------- sections ---------- */
+  section { padding:13px 16px; border-bottom:1px solid var(--border); }
+  .section-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .section-head h2 {
+    font-size:10.5px; font-weight:650; letter-spacing:.9px; text-transform:uppercase;
+    color:var(--text-3);
+  }
+  .count, .elapsed { font-size:11px; color:var(--text-3); font-variant-numeric:tabular-nums; }
+
+  /* ---------- hero ---------- */
+  .hero { padding:15px 16px 14px; }
+  .hero-title { font-size:14.5px; font-weight:600; line-height:1.35; margin-bottom:5px;
+    background:linear-gradient(90deg,var(--text),var(--text-2)); -webkit-background-clip:text; background-clip:text; }
+  .hero-sub { font-size:12px; color:var(--text-2); line-height:1.55; }
+  .hero-sub b { color:var(--text); font-weight:600; }
+
+  /* ---------- providers ---------- */
+  .prov-list { display:flex; flex-direction:column; gap:6px; }
+  .prov {
+    display:flex; align-items:center; gap:9px;
+    padding:8px 11px; border-radius:9px;
+    background:var(--surface); border:1px solid var(--border);
+    transition:border-color .15s, background .15s;
+  }
+  .prov:hover { border-color:var(--border-2); background:var(--surface-2); }
+  .prov-name { font-size:12.5px; font-weight:550; flex:1; }
+  .prov-api { font-family:var(--mono); font-size:10.5px; color:var(--text-3); }
+  .prov-status { font-size:10.5px; font-weight:600; letter-spacing:.3px; min-width:48px; text-align:right; }
+  .prov-status.on { color:var(--green); }
+  .prov-status.busy { color:var(--amber); }
+  .prov-status.off { color:var(--text-3); }
+
+  /* ---------- code ---------- */
+  .code {
+    font-family:var(--mono); font-size:11px; line-height:1.6;
+    background:#0A0D13; border:1px solid var(--border);
+    border-radius:9px; padding:11px 12px; color:#C9D4E8;
+    white-space:pre-wrap; word-break:break-word; overflow-x:auto;
+  }
+  .code .c { color:var(--text-3); }
+  .code .s { color:#7FD1A8; }
+  .copy-btn, .ghost-btn {
+    font:inherit; font-size:11px; font-weight:600; color:var(--text-2);
+    background:var(--surface); border:1px solid var(--border-2);
+    padding:4px 11px; border-radius:7px; cursor:pointer; transition:all .15s;
+  }
+  .copy-btn:hover, .ghost-btn:hover { color:var(--text); border-color:var(--accent); }
+
+  /* ---------- test ---------- */
+  select, textarea {
+    font:inherit; font-size:12.5px; color:var(--text);
+    background:var(--surface); border:1px solid var(--border-2);
+    border-radius:9px; padding:8px 11px; width:100%; outline:none;
+    transition:border-color .15s;
+  }
+  select:focus, textarea:focus { border-color:var(--accent); }
+  select { margin-bottom:8px; cursor:pointer; }
+  textarea { resize:vertical; min-height:56px; margin-bottom:8px; }
+  textarea::placeholder { color:var(--text-3); }
+  .ask-btn {
+    font:inherit; font-size:13px; font-weight:650; color:#081018;
+    background:var(--grad); border:none; border-radius:9px;
+    padding:9px 16px; width:100%; cursor:pointer;
+    transition:transform .12s, box-shadow .15s, opacity .15s;
+    box-shadow:0 4px 16px rgba(109,141,255,.25);
+  }
+  .ask-btn:hover:not(:disabled) { transform:translateY(-1px); box-shadow:0 6px 20px rgba(109,141,255,.35); }
+  .ask-btn:disabled { opacity:.55; cursor:default; }
+  .answer {
+    margin-top:10px; font-size:12px; line-height:1.55;
+    background:#0A0D13; border:1px solid var(--border); border-radius:9px;
+    padding:11px 12px; max-height:220px; overflow-y:auto;
+    white-space:pre-wrap; word-break:break-word; color:var(--text-2);
+  }
+  .answer.ok { color:var(--text); border-color:rgba(52,211,153,.25); }
+  .answer.err { color:var(--red); border-color:rgba(248,113,113,.3); }
+  .answer.loading { color:var(--text-3); font-style:italic; }
+
+  /* ---------- accordion ---------- */
+  details.acc { border-bottom:1px solid var(--border); }
+  details.acc summary {
+    list-style:none; cursor:pointer; padding:12px 16px;
+    font-size:12px; font-weight:600; color:var(--text-2);
+    display:flex; align-items:center; justify-content:space-between;
+    transition:color .15s; user-select:none;
+  }
+  details.acc summary::-webkit-details-marker { display:none; }
+  details.acc summary:hover { color:var(--text); }
+  details.acc summary::after { content:'▸'; font-size:11px; color:var(--text-3); transition:transform .2s; }
+  details.acc[open] summary::after { transform:rotate(90deg); }
+  .acc-body { padding:2px 16px 15px; font-size:12px; color:var(--text-2); line-height:1.6; }
+  .acc-body h3 { font-size:11px; font-weight:650; letter-spacing:.5px; text-transform:uppercase;
+    color:var(--text-3); margin:13px 0 5px; }
+  .acc-body h3:first-child { margin-top:2px; }
+  .acc-body p { margin-bottom:7px; }
+  .acc-body code { font-family:var(--mono); font-size:11px; background:#0A0D13;
+    padding:1.5px 5px; border-radius:5px; color:#C9D4E8; }
+  .acc-body ol, .acc-body ul { margin:0 0 8px 18px; }
+  .acc-body li { margin-bottom:4px; }
+  .acc-body .kbd { font-family:var(--mono); font-size:10.5px; }
+  .set-row { display:flex; align-items:center; gap:9px; margin-bottom:9px; }
+  .set-row label { font-size:12px; color:var(--text-2); flex:none; }
+  .set-row input[type=number] { width:90px; }
+  .save-msg { font-size:11px; color:var(--green); }
+
+  footer {
+    padding:11px 16px 13px; font-size:10.5px; color:var(--text-3);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  footer .brandmark { letter-spacing:.4px; }
+  /* ---------- TOS warning overlay ---------- */
+  .tos-overlay {
+    position:fixed; inset:0; z-index:50;
+    background:rgba(5,8,14,.72); backdrop-filter:blur(2px);
+    display:flex; align-items:center; justify-content:center; padding:18px;
+  }
+  .tos-overlay[hidden] { display:none; }
+  .tos-card {
+    width:100%; max-width:330px;
+    background:var(--surface); border:1px solid rgba(251,191,36,.4);
+    border-radius:13px; padding:16px 16px 14px;
+    box-shadow:0 12px 40px rgba(0,0,0,.5);
+    animation:sdIn .2s ease-out;
+  }
+  .tos-head { display:flex; align-items:center; gap:9px; margin-bottom:9px; }
+  .tos-ico { width:26px; height:26px; flex:none; color:var(--amber); }
+  .tos-title { font-size:13.5px; font-weight:650; color:var(--amber); }
+  .tos-body { font-size:12px; color:var(--text-2); line-height:1.55; }
+  .tos-body p { margin-bottom:8px; }
+  .tos-body b { color:var(--text); }
+  .tos-ok {
+    font:inherit; font-size:12.5px; font-weight:650; color:#081018;
+    background:var(--grad); border:none; border-radius:8px;
+    padding:8px 14px; width:100%; cursor:pointer; margin-top:4px;
+  }
+  .tos-ok:hover { filter:brightness(1.08); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="lg" x1="2" y1="4" x2="28" y2="26" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#6D8DFF"/><stop offset="1" stop-color="#22D3EE"/>
+        </linearGradient>
+      </defs>
+      <path d="M4 21 C4 12, 11 6, 15 6 C19 6, 26 12, 26 21" stroke="url(#lg)" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+      <line x1="4"  y1="21" x2="4"  y2="25.5" stroke="url(#lg)" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="26" y1="21" x2="26" y2="25.5" stroke="url(#lg)" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="15" y1="6"  x2="15" y2="13"   stroke="url(#lg)" stroke-width="2"   stroke-linecap="round" opacity=".55"/>
+      <circle cx="4"  cy="21"   r="2.6" fill="#6D8DFF"/>
+      <circle cx="26" cy="21"   r="2.6" fill="#22D3EE"/>
+      <circle cx="15" cy="13.6" r="2"   fill="url(#lg)"/>
+    </svg>
+    <div>
+      <h1>ReverseBridge</h1>
+      <div class="tagline">Web AI · local API</div>
+    </div>
+  </div>
+  <div class="server-pill" id="serverPill"><span class="dot"></span><span id="serverText">checking…</span></div>
+</header>
+
+<div class="server-down" id="serverDown" hidden>
+  <svg class="sd-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M12 3.5 L21.5 20 H2.5 Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    <line x1="12" y1="10" x2="12" y2="14.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    <circle cx="12" cy="17.3" r="1.15" fill="currentColor"/>
+  </svg>
+  <div class="sd-body">
+    <div class="sd-title">Server isn't running</div>
+    <div class="sd-text">ReverseBridge needs its local server running to route queries to your AI providers.</div>
+    <ol class="sd-steps">
+      <li>Launch <b>ReverseBridge.exe</b> &mdash; it settles into your system tray.</li>
+      <li>Reopen this popup &mdash; the status pill turns green once it's up.</li>
+    </ol>
+    <div class="sd-alt">No exe handy? Run <code>reverse_api.py</code> with Python instead.</div>
+  </div>
+</div>
+
+<div class="hero">
+  <div class="hero-title">Consult frontier AI from your local stack.</div>
+  <div class="hero-sub">When your local model hits a wall, ReverseBridge routes the question to a
+    frontier assistant — <b>Google, ChatGPT, Claude, Grok, Meta</b> — and brings the answer back
+    to your code. One endpoint, five brains.</div>
+</div>
+
+<section>
+  <div class="section-head"><h2>Providers</h2><span class="count" id="provCount"></span></div>
+  <div class="prov-list" id="provList"></div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Quick start</h2><button class="copy-btn" id="copyBtn">Copy</button></div>
+  <pre class="code" id="codeBlock">curl -s -X POST http://127.0.0.1:8765/ask \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -d <span class="s">'{"prompt":"your question here",
+      "provider":"google-rapi"}'</span></pre>
+</section>
+
+<section>
+  <div class="section-head"><h2>Try it</h2><span class="elapsed" id="elapsed"></span></div>
+  <select id="provSelect"></select>
+  <textarea id="q" placeholder="Ask anything… (the bridge drives a real chat tab and returns the answer)"></textarea>
+  <button class="ask-btn" id="askBtn">Ask →</button>
+  <div class="answer" id="answer" hidden></div>
+</section>
+
+<details class="acc">
+  <summary>Help &amp; setup</summary>
+  <div class="acc-body">
+    <h3>What is this?</h3>
+    <p>ReverseBridge turns commercial web-AI chat interfaces into <b>local API endpoints</b>. A
+    Chrome extension (this popup's engine) drives the chat UIs with content scripts; a small local
+    server exposes them over HTTP + WebSocket. Point any tool — a local LLM, a script, an agent —
+    at <code>http://127.0.0.1:8765</code> and it can consult frontier models.</p>
+    <h3>How it works</h3>
+    <ol>
+      <li><b>Server</b> runs on your machine (<code>reverse_api.py</code> or the C++ build) on port <code>8765</code>.</li>
+      <li><b>This extension</b> keeps a WebSocket open to the server and drives a chat tab per query.</li>
+      <li>A request arrives → the bridge opens/uses a tab, types the prompt, waits for the reply,
+          copies it, and returns it to the caller.</li>
+    </ol>
+    <h3>Setup checklist</h3>
+    <ol>
+      <li>Start the server (it prints <span class="kbd">HTTP API on http://127.0.0.1:8765</span>).</li>
+      <li>Keep Chrome open with this extension enabled.</li>
+      <li>Be <b>logged in</b> to whichever AI services you want to use (Google, ChatGPT, Claude, Grok, Meta).</li>
+      <li>POST to <code>/ask</code> — the bridge opens a tab automatically if needed.</li>
+    </ol>
+    <h3>API</h3>
+    <p><code>POST /ask</code> — <code>{"prompt":"…","provider":"google-rapi","timeout":240}</code></p>
+    <p><code>POST /v1/chat/completions</code> — OpenAI-compatible chat format.</p>
+    <p><code>GET /health</code> — server + bridge + provider status.</p>
+    <h3>Providers</h3>
+    <p><code>google-rapi</code> · <code>openai-rapi</code> · <code>claude-rapi</code> ·
+       <code>grok-rapi</code> · <code>meta-rapi</code></p>
+    <h3>Use with Hermes</h3>
+    <p>This repo ships a <b>Hermes skill</b> (<code>skill/reverse-api-bridge/</code>).     Load that folder into Hermes and it will know how to consult the bridge &mdash;     provider choice, the get-unstuck workflow, and safety rules for treating answers as untrusted.</p>
+    <p>Then just tell Hermes: <code>use google-rapi: &lt;topic&gt;</code>     (or <code>openai-rapi</code>, <code>claude-rapi</code>, <code>grok-rapi</code>,     <code>meta-rapi</code>) &mdash; or let it reach for the bridge when it's looping.</p>
+
+    <h3>Troubleshooting</h3>
+    <ul>
+      <li><b>Server offline</b> — start the server; the pill above turns green when it's up.</li>
+      <li><b>Query fails / slow</b> — make sure you're logged into that service in Chrome; the
+          extension opens a fresh tab automatically, but a logged-out or captcha-walled tab can't answer.</li>
+      <li><b>After an update</b> — hit the ⟳ refresh on this extension in <code>chrome://extensions</code>.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="acc">
+  <summary>Settings</summary>
+  <div class="acc-body">
+    <div class="set-row">
+      <label for="port">Server port</label>
+      <input type="number" id="port" min="1" max="65534" value="8765">
+      <span style="font-size:11px;color:var(--text-3)">ws = port+1</span>
+    </div>
+    <div class="set-row">
+      <button class="ghost-btn" id="saveBtn">Save</button>
+      <span class="save-msg" id="saveMsg"></span>
+    </div>
+    <p style="font-size:11px;color:var(--text-3)">The WebSocket hub listens on port+1. Changes apply
+      to the bridge on its next reconnect.</p>
+  </div>
+</details>
+
+<footer>
+  <span class="brandmark">ReverseBridge <span id="ver">v0.2.18</span></span>
+  <span>NanoCheeZe Software</span>
+</footer>
+
+<div class="tos-overlay" id="tosOverlay" hidden>
+  <div class="tos-card">
+    <div class="tos-head">
+      <svg class="tos-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 3.5 L21.5 20 H2.5 Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        <line x1="12" y1="10" x2="12" y2="14.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="12" cy="17.3" r="1.15" fill="currentColor"/>
+      </svg>
+      <div class="tos-title">Before you use ReverseBridge</div>
+    </div>
+    <div class="tos-body">
+      <p>Automating commercial AI chat interfaces <b>may violate those platforms' Terms of Service</b> &mdash; depending on each platform's current TOS and how you use this tool. <b>You are responsible for your own use.</b></p>
+      <p><b>Recommended:</b> use a throwaway account &mdash; not a paid or important account. Keep usage at human-ish rates; this is a consult-when-stuck tool, not a firehose.</p>
+    </div>
+    <button class="tos-ok" id="tosOk">I understand &mdash; OK</button>
+  </div>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>ReverseBridge WS test client</title></head>
+<body style="font:13px system-ui; padding:16px">
+  <h3>ReverseBridge mock bridge (browser test client)</h3>
+  <p>Open this page while <code>reverse_api.py</code> is running: it acts as a
+  stand-in Chrome bridge. POST to <code>/ask</code> and the answer comes back here.</p>
+  <div id="log" style="white-space:pre-wrap; font-family:ui-monospace,monospace"></div>
+  <script>
+    const logEl = document.getElementById('log');
+    const log = (m) => { logEl.textContent += m + '\n'; console.log(m); };
+    let ws;
+    function connect(port = 8766) {
+      try { ws = new WebSocket('ws://127.0.0.1:' + port); } catch (e) { log('connect error: ' + e.message); return; }
+      ws.onopen = () => {
+        log('connected');
+        ws.send(JSON.stringify({ type: 'hello', role: 'bridge', site: 'google-ai-mode', client: 'browser-test' }));
+      };
+      ws.onmessage = (ev) => {
+        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        log('<< ' + ev.data.slice(0, 300));
+        if (m.type === 'ping') ws.send(JSON.stringify({ type: 'pong' }));
+        if (m.type === 'ask') {
+          setTimeout(() => {
+            ws.send(JSON.stringify({
+              type: 'result', job_id: m.job_id,
+              answer: '[browser-test] echo: ' + m.prompt,
+              extract: { strategy: 'test' },
+            }));
+            log('>> answered job ' + m.job_id);
+          }, 500);
+        }
+      };
+      ws.onclose = () => { log('closed; reconnecting in 2s'); setTimeout(() => connect(port), 2000); };
+      ws.onerror = () => log('ws error');
+    }
+    connect();
+  </script>
+</body>
+</html>

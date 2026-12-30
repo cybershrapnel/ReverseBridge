@@ -1,0 +1,24 @@
+# Build artifacts (C++) — the exe ships via GitHub Releases, not the repo
+*.exe
+*.obj
+*.o
+*.res
+
+# Logs
+*.log
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# Scratch / temp
+*.tmp
+
+# Release packaging (built artifact — ships via GitHub Releases)
+dist/

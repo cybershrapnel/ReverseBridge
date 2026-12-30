@@ -1,0 +1,3 @@
+// ReverseBridge — embedded resources
+// Tray/app icon (resource id 101), loaded at runtime via MAKEINTRESOURCE(101).
+101 ICON "reversebridge.ico"

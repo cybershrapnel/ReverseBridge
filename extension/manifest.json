@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "ReverseBridge — Web AI Reverse API",
+  "version": "0.2.20",
+  "minimum_chrome_version": "116",
+  "description": "Bridges a local reverse-API server to Google AI Mode: an on-page agent drives the chat UI and returns answers to any local endpoint.",
+  "permissions": ["storage", "scripting", "alarms"],
+  "host_permissions": [
+    "https://*.google.com/*",
+    "https://google.com/*",
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://www.claude.ai/*",
+    "https://grok.com/*",
+    "https://*.grok.com/*",
+    "https://meta.ai/*",
+    "https://www.meta.ai/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "ReverseBridge"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*.google.com/*", "https://google.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://chatgpt.com/*"],
+      "js": ["content-chatgpt.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://claude.ai/*", "https://www.claude.ai/*"],
+      "js": ["content-claude.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://grok.com/*", "https://*.grok.com/*"],
+      "js": ["content-grok.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": ["https://meta.ai/*", "https://www.meta.ai/*"],
+      "js": ["content-meta.js"],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ]
+}
