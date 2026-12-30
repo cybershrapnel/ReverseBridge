@@ -1154,6 +1154,80 @@ static int error_code_for(const std::string& err) {
     return 502;
 }
 
+// ---------------------------------------------------------------------------
+// Hermes skill installer — one-click "install skill" from the extension popup.
+// The extension is sandboxed (can't write files), so the popup asks the SERVER
+// (which runs as the user) to copy the bundled skill into the Hermes skills
+// folder. Profile-safe: resolves the home from $HERMES_HOME, else the platform
+// default. Only installs when a Hermes home is actually present.
+// ---------------------------------------------------------------------------
+static std::string w2a(const wchar_t* w);  // forward decl (defined below)
+
+static bool hermes_home_w(std::wstring& out) {
+    const wchar_t* hh = _wgetenv(L"HERMES_HOME");
+    if (hh && *hh) { out = hh; return true; }
+    const wchar_t* la = _wgetenv(L"LOCALAPPDATA");
+    if (la && *la) { out = std::wstring(la) + L"\\hermes"; return true; }
+    const wchar_t* up = _wgetenv(L"USERPROFILE");
+    if (up && *up) { out = std::wstring(up) + L"\\.hermes"; return true; }
+    return false;
+}
+
+static Json handle_install_skill() {
+    Json v = jobj();
+    // 1) locate the bundled skill next to the exe
+    wchar_t mp[MAX_PATH];
+    GetModuleFileNameW(nullptr, mp, MAX_PATH);
+    std::wstring exe_dir(mp);
+    size_t slash = exe_dir.find_last_of(L"\\/");
+    if (slash != std::wstring::npos) exe_dir = exe_dir.substr(0, slash);
+    const std::wstring rel = L"skill\\reverse-api-bridge\\SKILL.md";
+    std::wstring src_skill;
+    std::wstring cand1 = exe_dir + L"\\" + rel;
+    std::wstring cand2 = exe_dir + L"\\..\\" + rel;
+    if (GetFileAttributesW(cand1.c_str()) != INVALID_FILE_ATTRIBUTES) src_skill = cand1;
+    else if (GetFileAttributesW(cand2.c_str()) != INVALID_FILE_ATTRIBUTES) src_skill = cand2;
+    if (src_skill.empty()) {
+        v.obj.emplace_back("ok", jbool(false));
+        v.obj.emplace_back("hermes_detected", jbool(false));
+        v.obj.emplace_back("error", jstr("skill files not found next to the server — expected skill/reverse-api-bridge/SKILL.md in the same folder as ReverseBridge.exe"));
+        return v;
+    }
+    // 2) resolve the Hermes home
+    std::wstring home;
+    if (!hermes_home_w(home)) {
+        v.obj.emplace_back("ok", jbool(false));
+        v.obj.emplace_back("hermes_detected", jbool(false));
+        v.obj.emplace_back("error", jstr("could not resolve a Hermes home directory — set HERMES_HOME and retry"));
+        return v;
+    }
+    bool detected = (GetFileAttributesW(home.c_str()) != INVALID_FILE_ATTRIBUTES);
+    if (!detected) {
+        v.obj.emplace_back("ok", jbool(false));
+        v.obj.emplace_back("hermes_detected", jbool(false));
+        v.obj.emplace_back("error", jstr("no Hermes install found at " + w2a(home.c_str()) + " — install Hermes or set HERMES_HOME, or add the skill manually"));
+        v.obj.emplace_back("manual", jstr("Copy the skill/reverse-api-bridge folder into <Hermes home>/skills, then start a new Hermes session."));
+        return v;
+    }
+    // 3) create the target dir + copy the skill
+    std::wstring skills_dir = home + L"\\skills";
+    std::wstring target_dir = skills_dir + L"\\reverse-api-bridge";
+    CreateDirectoryW(skills_dir.c_str(), nullptr);   // no-op if it already exists
+    CreateDirectoryW(target_dir.c_str(), nullptr);   // no-op if it already exists
+    std::wstring dst_skill = target_dir + L"\\SKILL.md";
+    if (!CopyFileW(src_skill.c_str(), dst_skill.c_str(), FALSE)) {
+        v.obj.emplace_back("ok", jbool(false));
+        v.obj.emplace_back("hermes_detected", jbool(true));
+        v.obj.emplace_back("error", jstr("could not write the skill to " + w2a(target_dir.c_str()) + " (error " + std::to_string((long)GetLastError()) + ")"));
+        return v;
+    }
+    v.obj.emplace_back("ok", jbool(true));
+    v.obj.emplace_back("hermes_detected", jbool(true));
+    v.obj.emplace_back("installed_to", jstr(w2a(target_dir.c_str())));
+    v.obj.emplace_back("message", jstr("Skill installed into your Hermes skills folder. Start a new Hermes session (or restart Hermes) to load it — then say \"use google-rapi: <topic>\"."));
+    return v;
+}
+
 static void handle_http(SOCKET s) {
     HttpRequest req;
     if (!read_http_request(s, req)) return;
@@ -1270,6 +1344,10 @@ static void handle_http(SOCKET s) {
                 v.obj.emplace_back("extract", r.has_extract ? r.extract : jobj());
                 http_respond(s, 200, json_serialize(v));
             }
+            return;
+        }
+        if (req.path == "/install-skill") {
+            http_respond(s, 200, json_serialize(handle_install_skill()));
             return;
         }
         if (req.path == "/v1/chat/completions") {

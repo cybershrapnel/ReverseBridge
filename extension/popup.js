@@ -131,6 +131,29 @@ $('askBtn').addEventListener('click', async () => {
   $('askBtn').disabled = false;
 });
 
+$('installSkillBtn').addEventListener('click', async () => {
+  const out = $('skillOut');
+  out.hidden = false;
+  out.className = 'answer loading';
+  out.textContent = 'Asking the local server to install the skill into Hermes…';
+  $('installSkillBtn').disabled = true;
+  try {
+    const r = await fetch(httpUrl() + '/install-skill', { method: 'POST' });
+    const j = await r.json();
+    if (j.ok) {
+      out.className = 'answer ok';
+      out.textContent = (j.message || 'Skill installed.') + (j.installed_to ? '\n→ ' + j.installed_to : '');
+    } else {
+      out.className = 'answer err';
+      out.textContent = (j.error || 'Install failed.') + (j.manual ? '\n\n' + j.manual : '');
+    }
+  } catch (e) {
+    out.className = 'answer err';
+    out.textContent = 'Could not reach the server: ' + e.message + ' — is ReverseBridge running?';
+  }
+  $('installSkillBtn').disabled = false;
+});
+
 function loadCfg() {
   if (!hasChrome) return Promise.resolve();
   return new Promise((res) => {
